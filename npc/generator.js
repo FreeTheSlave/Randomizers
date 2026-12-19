@@ -1,0 +1,57 @@
+import { rollDie, rollDice, choose, weighted } from '../assets/dice.js';
+import { DEFAULT_YEAR, ABILITIES, RACES, AGES, AGE_MODIFIERS, STRENGTH_WEIGHT,
+  GENDERS, HANDEDNESS, BACKGROUNDS, FAITHS, TRAITS, LEVELS } from './tables.js';
+
+export function generateNPC(raceKey, year = DEFAULT_YEAR, rng = Math.random) {
+  const race = RACES[raceKey];
+  if (!race) throw new RangeError('Unknown NPC race');
+  const gender = choose(GENDERS, rng);
+  const [ageDie, ageOffset] = weighted(AGES, rng);
+  const humanAge = rollDie(ageDie, rng) + ageOffset;
+  const age = Math.floor(humanAge * race.ageFactor);
+  const [heightCount, heightDie, heightOffset] = race.height[gender];
+  const height = rollDice(heightCount, heightDie, rng) + heightOffset;
+  const baseScores = ABILITIES.map(() => rollDice(3, 6, rng));
+  const ageMods = AGE_MODIFIERS.find(bracket => humanAge >= bracket.minAge).modifiers;
+  const scores = ABILITIES.map((name, i) => ({
+    name,
+    base: baseScores[i],
+    racial: race.modifiers[i],
+    aging: ageMods[i],
+    total: Math.max(1, baseScores[i] + race.modifiers[i] + ageMods[i])
+  }));
+  const baseWeight = 18 * Math.pow(3.553, .0237 * height);
+  const strengthFactor = STRENGTH_WEIGHT[baseScores[0]];
+  const weight = Math.round(baseWeight * race.weightFactor * strengthFactor);
+  return {
+    race: race.name, raceKey, gender, age, humanAge, birthYear: year - age,
+    height, weight, ageFactor: race.ageFactor, weightFactor: race.weightFactor,
+    baseWeight: Math.round(baseWeight), strengthFactor,
+    handedness: weighted(HANDEDNESS, rng),
+    trait: choose(TRAITS, rng),
+    faith: weighted(FAITHS, rng),
+    background: weighted(BACKGROUNDS, rng),
+    scores
+  };
+}
+
+export function generateLevel(range, rng = Math.random) {
+  if (!LEVELS[range]) throw new RangeError('Unknown level range');
+  return weighted(LEVELS[range], rng);
+}
+
+export function formatHeight(inches) {
+  return Math.floor(inches / 12) + "′ " + (inches % 12) + "″";
+}
+
+export function formatNPC(npc, level = null) {
+  const hand = npc.handedness === 'Ambidextrous' ? npc.handedness : npc.handedness + '-handed';
+  return [
+    [npc.race, npc.gender, formatHeight(npc.height), npc.weight + ' lb', npc.age + ' years old'].join(' · '),
+    'Born: ' + npc.birthYear + ' | ' + hand,
+    'Trait: ' + npc.trait + ' | Faith: ' + npc.faith,
+    'Background: ' + npc.background,
+    npc.scores.map(score => score.name + ' ' + score.total).join(' · '),
+    ...(level === null ? [] : ['Level: ' + level])
+  ].join('\n');
+}

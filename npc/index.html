@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NPC Randomizer · Randomizers</title>
+  <link rel="stylesheet" href="../assets/site.css">
+  <link rel="stylesheet" href="./npc.css">
+  <script type="module" src="./npc.js"></script>
+</head>
+<body>
+  <header class="topbar"><div class="shell navigation">
+    <a class="brand" href="../">Randomizers</a>
+    <nav aria-label="Main navigation"><a href="../">Home</a><a aria-current="page" href="./">NPC</a></nav>
+  </div></header>
+  <main class="shell npc-page">
+    <div class="page-heading">
+      <div><h1>NPC Randomizer</h1><p class="intro">AD&amp;D 2e character generator</p></div>
+      <label class="year-label" for="year">Campaign year <input id="year" type="number" value="1525" min="-99999" max="99999" step="1"></label>
+    </div>
+
+    <section class="panel controls" aria-label="Generate NPC">
+      <h2>Choose a race</h2>
+      <div class="race-buttons" id="race-buttons"></div>
+    </section>
+
+    <section class="panel result-panel" aria-labelledby="result-heading">
+      <div class="section-heading"><h2 id="result-heading">Character</h2><button class="secondary" id="copy" disabled>Copy NPC</button></div>
+      <p class="result-placeholder" id="placeholder" role="status">Choose a race to generate an NPC.</p>
+      <div id="character" hidden aria-live="polite">
+        <div class="character-line"><strong id="identity"></strong><span id="physical"></span></div>
+        <div class="details-grid">
+          <div><span class="field-label">Birth year</span><strong id="birth"></strong></div>
+          <div><span class="field-label">Handedness</span><strong id="hand"></strong></div>
+          <div><span class="field-label">Personality</span><strong id="trait"></strong></div>
+          <div><span class="field-label">Faith</span><strong id="faith"></strong></div>
+          <div><span class="field-label">Background</span><strong id="background"></strong></div>
+        </div>
+      </div>
+      <div class="status" id="copy-status" role="status"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="abilities-heading">
+      <h2 id="abilities-heading">Ability scores</h2>
+      <div class="table-scroll"><table id="stats">
+        <thead><tr><th scope="col">Ability</th><th scope="col">Str</th><th scope="col">Dex</th><th scope="col">Con</th><th scope="col">Int</th><th scope="col">Wis</th><th scope="col">Chr</th><th scope="col" title="Perception / extra">Pcp</th></tr></thead>
+        <tbody id="score-rows">
+          <tr data-score="base"><th scope="row">Base (3d6)</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+          <tr data-score="racial"><th scope="row">Racial</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+          <tr data-score="aging"><th scope="row">Age</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+          <tr class="totals" data-score="total"><th scope="row">Total</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <div class="breakdowns">
+      <section class="panel">
+        <h2>Weight calculation</h2>
+        <dl>
+          <div><dt>Base weight</dt><dd id="weight-base">—</dd></div>
+          <div><dt>Racial multiplier</dt><dd id="weight-racial">—</dd></div>
+          <div><dt>Strength modifier</dt><dd id="weight-strength">—</dd></div>
+          <div class="dl-total"><dt>Total weight</dt><dd id="weight-total">—</dd></div>
+        </dl>
+      </section>
+      <section class="panel">
+        <h2>Age calculation</h2>
+        <dl>
+          <div><dt>Human-equivalent age</dt><dd id="age-base">—</dd></div>
+          <div><dt>Racial multiplier</dt><dd id="age-racial">—</dd></div>
+          <div class="dl-total"><dt>Actual age</dt><dd id="age-total">—</dd></div>
+        </dl>
+      </section>
+    </div>
+
+    <section class="panel level-panel">
+      <h2>Level randomizer</h2>
+      <div class="level-layout">
+        <div class="level-buttons">
+          <button class="secondary" data-level="any">Any <small>1–10</small></button>
+          <button class="secondary" data-level="low">Low <small>1–3</small></button>
+          <button class="secondary" data-level="mid">Mid <small>4–6</small></button>
+          <button class="secondary" data-level="high">High <small>7–9</small></button>
+        </div>
+        <div class="level-result" aria-live="polite"><span>Level</span><strong id="level-output">—</strong></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

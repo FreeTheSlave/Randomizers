@@ -1,0 +1,47 @@
+:root {
+  color-scheme: dark;
+  --bg: #12171e;
+  --surface: #1b232d;
+  --raised: #232e3a;
+  --outline: #35414e;
+  --text: #e8e8e4;
+  --muted: #acb6c0;
+  --accent: #d9b778;
+  --accent-strong: #e8cb94;
+  --radius: 8px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 16px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { color: var(--accent-strong); }
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.shell { width: min(100% - 40px, 1050px); margin-inline: auto; }
+.topbar { background: #171e26; border-bottom: 1px solid var(--outline); }
+.navigation { display: flex; gap: 24px; align-items: center; justify-content: space-between; min-height: 64px; }
+.brand { color: var(--text); font-family: Georgia, serif; font-size: 1.4rem; font-weight: bold; letter-spacing: .02em; }
+nav { display: flex; gap: 22px; align-items: center; }
+nav a { color: var(--muted); font-size: .92rem; padding-block: 20px; }
+nav a[aria-current=page] { color: var(--accent); border-bottom: 2px solid var(--accent); }
+h1, h2, h3, p { margin-top: 0; }
+h1 { font: 600 clamp(2rem, 5vw, 2.65rem)/1.12 Georgia, serif; margin-bottom: 12px; }
+h2 { font-size: 1.15rem; }
+.intro { color: var(--muted); margin-bottom: 26px; }
+.home { padding-block: 48px; }
+.tool-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.tool-card { display: flex; gap: 18px; align-items: center; color: var(--text); border: 1px solid var(--outline); background: var(--surface); border-radius: var(--radius); padding: 24px; max-width: 680px; transition: border-color .15s, background .15s; }
+.tool-card:hover { border-color: var(--accent); background: var(--raised); color: var(--text); }
+.tool-card h2 { margin-bottom: 6px; color: var(--accent-strong); }
+.tool-card p { margin: 0; color: var(--muted); }
+.tool-symbol { font-size: 2.8rem; line-height: 1; color: var(--accent); }
+.arrow { margin-left: auto; font-size: 1.5rem; color: var(--accent); }
+@media (max-width: 520px) {
+  .shell { width: min(100% - 24px, 1050px); }
+  .navigation { gap: 10px; }
+  nav { gap: 14px; }
+  .home { padding-block: 32px; }
+  .tool-card { padding: 16px; }
+}
