@@ -1,6 +1,5 @@
 // NPC configuration: races, demographics, ability modifiers and descriptive tables.
 // Height tuples are [number of dice, die size, fixed inches].
-export const DEFAULT_YEAR = 1525;
 export const ABILITIES = ['Str', 'Dex', 'Con', 'Int', 'Wis', 'Chr', 'Pcp'];
 export const RACES = {
   human:    { name: 'Human',    ageFactor: 1,      weightFactor: 1,    height: { male: [2,10,59], female: [2,10,53] }, modifiers: [0,0,0,0,0,0,0] },
@@ -35,15 +34,6 @@ export const HANDEDNESS = [[80,'Right'],[10,'Left'],[10,'Ambidextrous']];
 export const BACKGROUNDS = [
   [6,'Enslaved'], [15,'Villager'], [15,'Servant'], [20,'Professional'],
   [6,'Scholar'], [15,'Merchant'], [15,'Warrior'], [8,'Minor nobility']
-];
-
-// Setting-neutral faiths; replace these with campaign-specific deities when desired.
-export const FAITHS = [
-  [15,'God of harvests'], [12,'Goddess of healing'], [11,'God of craftsmanship'],
-  [10,'Goddess of hearth and home'], [9,'God of roads and trade'], [8,'God of justice'],
-  [7,'Goddess of knowledge'], [6,'God of war'], [5,'Goddess of the moon'],
-  [4,'God of storms'], [4,'Goddess of fate'], [3,'God of the dead'],
-  [6,'No particular deity']
 ];
 
 export const TRAITS = [

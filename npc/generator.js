@@ -1,11 +1,14 @@
 import { rollDie, rollDice, choose, weighted } from '../assets/dice.js';
-import { DEFAULT_YEAR, ABILITIES, RACES, AGES, AGE_MODIFIERS, STRENGTH_WEIGHT,
-  GENDERS, HANDEDNESS, BACKGROUNDS, FAITHS, TRAITS, LEVELS } from './tables.js';
+import { ABILITIES, RACES, AGES, AGE_MODIFIERS, STRENGTH_WEIGHT,
+  GENDERS, HANDEDNESS, BACKGROUNDS, TRAITS, LEVELS } from './tables.js';
 
-export function generateNPC(raceKey, year = DEFAULT_YEAR, rng = Math.random) {
+export function generateNPC(raceKey, genderPreference = 'both', rng = Math.random) {
   const race = RACES[raceKey];
   if (!race) throw new RangeError('Unknown NPC race');
-  const gender = choose(GENDERS, rng);
+  if (genderPreference !== 'both' && !GENDERS.includes(genderPreference)) {
+    throw new RangeError('Unknown gender preference');
+  }
+  const gender = genderPreference === 'both' ? choose(GENDERS, rng) : genderPreference;
   const [ageDie, ageOffset] = weighted(AGES, rng);
   const humanAge = rollDie(ageDie, rng) + ageOffset;
   const age = Math.floor(humanAge * race.ageFactor);
@@ -24,12 +27,11 @@ export function generateNPC(raceKey, year = DEFAULT_YEAR, rng = Math.random) {
   const strengthFactor = STRENGTH_WEIGHT[baseScores[0]];
   const weight = Math.round(baseWeight * race.weightFactor * strengthFactor);
   return {
-    race: race.name, raceKey, gender, age, humanAge, birthYear: year - age,
+    race: race.name, raceKey, gender, age, humanAge,
     height, weight, ageFactor: race.ageFactor, weightFactor: race.weightFactor,
     baseWeight: Math.round(baseWeight), strengthFactor,
     handedness: weighted(HANDEDNESS, rng),
     trait: choose(TRAITS, rng),
-    faith: weighted(FAITHS, rng),
     background: weighted(BACKGROUNDS, rng),
     scores
   };
@@ -48,8 +50,8 @@ export function formatNPC(npc, level = null) {
   const hand = npc.handedness === 'Ambidextrous' ? npc.handedness : npc.handedness + '-handed';
   return [
     [npc.race, npc.gender, formatHeight(npc.height), npc.weight + ' lb', npc.age + ' years old'].join(' · '),
-    'Born: ' + npc.birthYear + ' | ' + hand,
-    'Trait: ' + npc.trait + ' | Faith: ' + npc.faith,
+    hand,
+    'Trait: ' + npc.trait,
     'Background: ' + npc.background,
     npc.scores.map(score => score.name + ' ' + score.total).join(' · '),
     ...(level === null ? [] : ['Level: ' + level])

@@ -16,10 +16,11 @@ test('dice and weighted table boundaries', () => {
 test('all races produce valid results, calculation details and ability totals', () => {
   for (const [key, race] of Object.entries(RACES)) {
     for (let index = 0; index < 1000; index++) {
-      const npc = generateNPC(key, 1500);
+      const npc = generateNPC(key);
       assert.equal(npc.race, race.name);
       assert.equal(npc.age, Math.floor(npc.humanAge * race.ageFactor));
-      assert.equal(npc.birthYear, 1500 - npc.age);
+      assert.ok(!Object.hasOwn(npc, 'birthYear'));
+      assert.ok(!Object.hasOwn(npc, 'faith'));
       assert.equal(npc.weightFactor, race.weightFactor);
       assert.ok(npc.weight > 0);
       const [n, d, base] = race.height[npc.gender];
@@ -48,4 +49,21 @@ test('text formatting and input validation', () => {
   assert.match(formatNPC(generateNPC('human'), 3), /Level: 3/);
   assert.throws(() => generateNPC('unknown'), RangeError);
   assert.throws(() => generateLevel('unknown'), RangeError);
+});
+
+test('gender selector works for every race including gender-specific height', () => {
+  for (const [key, race] of Object.entries(RACES)) {
+    for (const gender of ['male', 'female']) {
+      const npc = generateNPC(key, gender, () => 0);
+      assert.equal(npc.gender, gender);
+      const [count, , base] = race.height[gender];
+      assert.equal(npc.height, base + count);
+    }
+  }
+  assert.equal(generateNPC('human', 'both', () => 0).gender, 'female');
+  assert.equal(generateNPC('human', 'both', () => .99999).gender, 'male');
+  assert.throws(() => generateNPC('human', 'unknown'), RangeError);
+  const text = formatNPC(generateNPC('human'));
+  assert.match(text, /years old/);
+  assert.doesNotMatch(text, /Born:|Faith:/);
 });

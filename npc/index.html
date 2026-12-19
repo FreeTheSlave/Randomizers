@@ -16,10 +16,17 @@
   <main class="shell npc-page">
     <div class="page-heading">
       <div><h1>NPC Randomizer</h1><p class="intro">AD&amp;D 2e character generator</p></div>
-      <label class="year-label" for="year">Campaign year <input id="year" type="number" value="1525" min="-99999" max="99999" step="1"></label>
     </div>
 
     <section class="panel controls" aria-label="Generate NPC">
+      <div class="gender-control">
+        <h2 id="gender-heading">Gender</h2>
+        <div class="gender-buttons" role="group" aria-labelledby="gender-heading">
+          <button type="button" class="secondary" data-gender="male" aria-pressed="false">Male</button>
+          <button type="button" class="secondary" data-gender="female" aria-pressed="false">Female</button>
+          <button type="button" class="secondary" data-gender="both" aria-pressed="true">Both</button>
+        </div>
+      </div>
       <h2>Choose a race</h2>
       <div class="race-buttons" id="race-buttons"></div>
     </section>
@@ -30,10 +37,8 @@
       <div id="character" hidden aria-live="polite">
         <div class="character-line"><strong id="identity"></strong><span id="physical"></span></div>
         <div class="details-grid">
-          <div><span class="field-label">Birth year</span><strong id="birth"></strong></div>
           <div><span class="field-label">Handedness</span><strong id="hand"></strong></div>
           <div><span class="field-label">Personality</span><strong id="trait"></strong></div>
-          <div><span class="field-label">Faith</span><strong id="faith"></strong></div>
           <div><span class="field-label">Background</span><strong id="background"></strong></div>
         </div>
       </div>

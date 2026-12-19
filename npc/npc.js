@@ -1,18 +1,11 @@
-import { RACES, DEFAULT_YEAR } from './tables.js';
+import { RACES } from './tables.js';
 import { generateNPC, generateLevel, formatHeight, formatNPC } from './generator.js';
 
 const byId = id => document.getElementById(id);
 const put = (id, value) => { byId(id).textContent = value; };
-const yearInput = byId('year');
 let currentNPC = null;
 let currentLevel = null;
-
-yearInput.value = DEFAULT_YEAR;
-
-function currentYear() {
-  const value = yearInput.valueAsNumber;
-  return Number.isInteger(value) && yearInput.validity.valid ? value : DEFAULT_YEAR;
-}
+let selectedGender = 'both';
 
 function modifier(value) {
   return value === 0 ? '—' : value > 0 ? '+' + value : String(value);
@@ -25,10 +18,8 @@ function renderNPC(npc) {
   put('copy-status', '');
   put('identity', npc.race + ' · ' + npc.gender);
   put('physical', [formatHeight(npc.height), npc.weight + ' lb', npc.age + ' years old'].join(' · '));
-  put('birth', npc.birthYear);
   put('hand', npc.handedness === 'Ambidextrous' ? npc.handedness : npc.handedness + '-handed');
   put('trait', npc.trait);
-  put('faith', npc.faith);
   put('background', npc.background);
   for (const row of document.querySelectorAll('#score-rows tr')) {
     const key = row.dataset.score;
@@ -57,19 +48,21 @@ for (const [key, race] of Object.entries(RACES)) {
   button.textContent = race.name;
   button.setAttribute('aria-pressed', 'false');
   button.addEventListener('click', () => {
-    currentNPC = generateNPC(key, currentYear());
+    currentNPC = generateNPC(key, selectedGender);
     renderNPC(currentNPC);
     for (const other of byId('race-buttons').children) other.setAttribute('aria-pressed', String(other === button));
   });
   byId('race-buttons').append(button);
 }
 
-yearInput.addEventListener('input', () => {
-  if (currentNPC && yearInput.validity.valid && Number.isInteger(yearInput.valueAsNumber)) {
-    currentNPC.birthYear = currentYear() - currentNPC.age;
-    put('birth', currentNPC.birthYear);
-  }
-});
+for (const button of document.querySelectorAll('[data-gender]')) {
+  button.addEventListener('click', () => {
+    selectedGender = button.dataset.gender;
+    for (const other of document.querySelectorAll('[data-gender]')) {
+      other.setAttribute('aria-pressed', String(other === button));
+    }
+  });
+}
 
 for (const button of document.querySelectorAll('[data-level]')) {
   button.setAttribute('aria-pressed', 'false');
