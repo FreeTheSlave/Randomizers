@@ -5,6 +5,8 @@
 .panel h2 { margin-bottom: 13px; font-size: 1.02rem; }
 .section-heading { margin-bottom: 8px; }
 .section-heading h2 { margin: 0; }
+.copy-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+@media (max-width: 510px) { .section-heading { flex-wrap: wrap; } .copy-buttons { justify-content: flex-start; } }
 .gender-control { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 18px; }
 .gender-control h2 { margin: 0; }
 .gender-buttons { display: flex; gap: 8px; flex-wrap: wrap; }

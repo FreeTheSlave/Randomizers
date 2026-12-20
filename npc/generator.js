@@ -57,3 +57,17 @@ export function formatNPC(npc, level = null) {
     ...(level === null ? [] : ['Level: ' + level])
   ].join('\n');
 }
+
+export function formatNPCSummary(npc) {
+  const height = Math.floor(npc.height / 12) + "'" + (npc.height % 12) + '"';
+  const hand = npc.handedness === 'Ambidextrous' ? 'Ambidextrous' : npc.handedness + ' handed';
+  return '\t' + height + ' ' + npc.weight + 'lb ' + npc.race.toLowerCase() + ' ' +
+    npc.gender.toLowerCase() + '. ' + npc.age + ' y/o. ' + hand + '. ' + npc.trait + '.\u00a0';
+}
+
+export function formatNPCSummaryHTML(npc) {
+  const summary = formatNPCSummary(npc);
+  const body = summary.slice(1, -1).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return '<span style="font-family:\'Trebuchet MS\',sans-serif;font-size:12pt;font-weight:normal;font-style:normal;color:#000;white-space:pre-wrap;">' +
+    '<span style="mso-tab-count:1;white-space:pre;">&#9;</span>' + body + '&nbsp;</span>';
+}

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rollDie, rollDice, weighted } from '../assets/dice.js';
-import { generateNPC, generateLevel, formatHeight, formatNPC } from '../npc/generator.js';
+import { generateNPC, generateLevel, formatHeight, formatNPC, formatNPCSummary, formatNPCSummaryHTML } from '../npc/generator.js';
 import { RACES, LEVELS } from '../npc/tables.js';
 
 test('dice and weighted table boundaries', () => {
@@ -66,4 +66,23 @@ test('gender selector works for every race including gender-specific height', ()
   const text = formatNPC(generateNPC('human'));
   assert.match(text, /years old/);
   assert.doesNotMatch(text, /Born:|Faith:/);
+});
+
+test('compact clipboard matches the exact document format', () => {
+  const npc = { height: 60, weight: 108, race: 'Human', gender: 'female', age: 31,
+    handedness: 'Right', trait: 'Antagonistic' };
+  assert.equal(formatNPCSummary(npc), "\t5'0\" 108lb human female. 31 y/o. Right handed. Antagonistic.\u00a0");
+  assert.equal(formatNPCSummary({ ...npc, height: 72, weight: 175, gender: 'male', age: 41,
+    handedness: 'Left', trait: 'Honest' }), "\t6'0\" 175lb human male. 41 y/o. Left handed. Honest.\u00a0");
+  assert.ok(formatNPCSummary({ ...npc, handedness: 'Ambidextrous' }).includes('. Ambidextrous.')); 
+});
+
+test('rich clipboard includes font, tab, escaped text and non-breaking space', () => {
+  const html = formatNPCSummaryHTML({ height: 60, weight: 108, race: 'Human', gender: 'female',
+    age: 31, handedness: 'Right', trait: 'Kind & <quiet>' });
+  assert.ok(html.includes("font-family:'Trebuchet MS'"));
+  assert.ok(html.includes('font-size:12pt'));
+  assert.ok(html.includes('font-weight:normal'));
+  assert.ok(html.includes('&#9;</span>5\'0" 108lb human female.'));
+  assert.ok(html.endsWith('Kind &amp; &lt;quiet&gt;.&nbsp;</span>'));
 });
