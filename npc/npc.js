@@ -1,5 +1,5 @@
 import { RACES } from './tables.js';
-import { generateNPC, generateLevel, formatHeight, formatNPC, formatNPCSummary, formatNPCSummaryHTML } from './generator.js';
+import { generateNPC, generateLevel, formatHeight, formatNPC, formatNPCSummary, formatNPCSummaryHTML, formatNPCStats, formatNPCStatsHTML } from './generator.js';
 
 const byId = id => document.getElementById(id);
 const put = (id, value) => { byId(id).textContent = value; };
@@ -16,6 +16,8 @@ function renderNPC(npc) {
   byId('character').hidden = false;
   byId('copy').disabled = false;
   byId('copy-summary').disabled = false;
+  byId('copy-stats').disabled = false;
+  put('stats-copy-status', '');
   put('copy-status', '');
   put('identity', npc.race + ' · ' + npc.gender);
   put('physical', [formatHeight(npc.height), npc.weight + ' lb', npc.age + ' years old'].join(' · '));
@@ -85,22 +87,29 @@ byId('copy').addEventListener('click', async () => {
   }
 });
 
-byId('copy-summary').addEventListener('click', async () => {
-  if (!currentNPC) return;
-  const plain = formatNPCSummary(currentNPC);
-  const html = formatNPCSummaryHTML(currentNPC);
+async function copyDocumentLine(plain, html, statusId, label) {
   try {
     await navigator.clipboard.write([new ClipboardItem({
       'text/plain': new Blob([plain], { type: 'text/plain' }),
       'text/html': new Blob([html], { type: 'text/html' })
     })]);
-    put('copy-status', 'NPC summary copied (Trebuchet MS, 12 pt).');
+    put(statusId, label + ' copied (Trebuchet MS, 12 pt).');
   } catch {
     try {
       await navigator.clipboard.writeText(plain);
-      put('copy-status', 'NPC summary copied as plain text; font formatting is unavailable in this browser.');
+      put(statusId, label + ' copied as plain text; font formatting is unavailable in this browser.');
     } catch {
-      put('copy-status', 'Clipboard unavailable in this browser.');
+      put(statusId, 'Clipboard unavailable in this browser.');
     }
   }
+}
+
+byId('copy-summary').addEventListener('click', async () => {
+  if (!currentNPC) return;
+  await copyDocumentLine(formatNPCSummary(currentNPC), formatNPCSummaryHTML(currentNPC), 'copy-status', 'NPC summary');
+});
+
+byId('copy-stats').addEventListener('click', async () => {
+  if (!currentNPC) return;
+  await copyDocumentLine(formatNPCStats(currentNPC), formatNPCStatsHTML(currentNPC), 'stats-copy-status', 'Stats');
 });

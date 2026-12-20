@@ -65,9 +65,20 @@ export function formatNPCSummary(npc) {
     npc.gender.toLowerCase() + '. ' + npc.age + ' y/o. ' + hand + '. ' + npc.trait + '.\u00a0';
 }
 
-export function formatNPCSummaryHTML(npc) {
-  const summary = formatNPCSummary(npc);
-  const body = summary.slice(1, -1).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function formatDocumentLineHTML(line) {
+  const body = line.slice(1, -1).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   return '<span style="font-family:\'Trebuchet MS\',sans-serif;font-size:12pt;font-weight:normal;font-style:normal;color:#000;white-space:pre-wrap;">' +
     '<span style="mso-tab-count:1;white-space:pre;">&#9;</span>' + body + '&nbsp;</span>';
+}
+
+export function formatNPCSummaryHTML(npc) {
+  return formatDocumentLineHTML(formatNPCSummary(npc));
+}
+
+export function formatNPCStats(npc) {
+  return '\t' + npc.scores.map(score => score.name + ' ' + score.total).join(', ') + '\u00a0';
+}
+
+export function formatNPCStatsHTML(npc) {
+  return formatDocumentLineHTML(formatNPCStats(npc));
 }

@@ -33,3 +33,5 @@ Open http://localhost:8000/ in a browser. Run the automated tests with `npm test
 The initial version is an independent implementation inspired by the [Regal Goblins randomizer](https://regalgoblins.com/randomiser.html). It retains six selectable races, 3d6 base abilities (including Perception), racial and age adjustments, height and weight calculations, age, personality, handedness, social background, and weighted level rolls. Choose Male, Female, or Both (random gender) before selecting a race to generate an NPC. Descriptive traits are newly authored; customize them in `npc/tables.js`. Final ability totals are floored at 1 to avoid zero/negative living NPC stats.
 
 Use **Copy NPC Summary** for a single tab-indented character description in Trebuchet MS, 12 pt, formatted for campaign documents. Rich-text paste preserves the font when supported; plain-text fallback preserves the wording and whitespace. **Copy Full NPC** retains the original detailed output.
+
+**Copy Stats** copies just the seven final ability scores in table order as one comma-separated, tab-indented line, with the same rich-text font and plain-text fallback as the summary.

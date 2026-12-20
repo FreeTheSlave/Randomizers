@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rollDie, rollDice, weighted } from '../assets/dice.js';
-import { generateNPC, generateLevel, formatHeight, formatNPC, formatNPCSummary, formatNPCSummaryHTML } from '../npc/generator.js';
+import { generateNPC, generateLevel, formatHeight, formatNPC, formatNPCSummary, formatNPCSummaryHTML, formatNPCStats, formatNPCStatsHTML } from '../npc/generator.js';
 import { RACES, LEVELS } from '../npc/tables.js';
 
 test('dice and weighted table boundaries', () => {
@@ -85,4 +85,15 @@ test('rich clipboard includes font, tab, escaped text and non-breaking space', (
   assert.ok(html.includes('font-weight:normal'));
   assert.ok(html.includes('&#9;</span>5\'0" 108lb human female.'));
   assert.ok(html.endsWith('Kind &amp; &lt;quiet&gt;.&nbsp;</span>'));
+});
+
+test('copy stats contains all seven adjusted scores in displayed order, with document formatting', () => {
+  const npc = { scores: ['Str', 'Dex', 'Con', 'Int', 'Wis', 'Chr', 'Pcp'].map((name, index) => ({
+    name, base: 10, racial: 0, aging: 0, total: index + 9
+  })) };
+  assert.equal(formatNPCStats(npc), '\tStr 9, Dex 10, Con 11, Int 12, Wis 13, Chr 14, Pcp 15\u00a0');
+  const html = formatNPCStatsHTML(npc);
+  assert.ok(html.includes("font-family:'Trebuchet MS'"));
+  assert.ok(html.includes('font-size:12pt'));
+  assert.ok(html.includes('&#9;</span>Str 9, Dex 10, Con 11, Int 12, Wis 13, Chr 14, Pcp 15&nbsp;</span>'));
 });
