@@ -2,14 +2,14 @@ const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/st
 const context=vm.createContext({window:{},console,Math});
 vm.runInContext(fs.readFileSync(__dirname+'/spells.js','utf8'),context);
 const source=fs.readFileSync(__dirname+'/app.js','utf8').split('const escape=')[0];
-vm.runInContext(source+';globalThis.test={generateBook,grouped,selectedRows,all: data,intTable,maxAccess,parseKnownSpells,fillTravel,layoutSpells,compareBookSpells,specialistProfiles,profile,barredSpell,isSpecialty,learnModifier,spellChance,pickPreferred,wizardPool,elementsOf,advancedSchoolsOf,isUniversal,isStandardSpecialist};',context);
+vm.runInContext(source+';globalThis.test={generateBook,grouped,selectedRows,all: data,intTable,maxAccess,parseKnownSpells,fillTravel,layoutSpells,compareBookSpells,specialistProfiles,profile,barredSpell,isSpecialty,learnModifier,spellChance,pickPreferred,wizardPool,elementsOf,advancedSchoolsOf,isUniversal,isStandardSpecialist,isStarterEssential};',context);
 const {generateBook,grouped,selectedRows,all,intTable,maxAccess,parseKnownSpells,fillTravel,layoutSpells,compareBookSpells}=context.test;
 assert.equal(all.length,892);assert.equal(grouped(all).length,873);
 for(let i=0;i<1400;i++){
  const intelligence=1+i%25,level=1+i%30,capacity=i%2?50:100,school=i%3?'':'Divination',c={level,intelligence,capacity,starting:i%9,perLevel:3,extra:i%20,school,learnRoll:i%4!==0,essentials:true};
  const b=generateBook(c),[max,_,cap]=intTable[intelligence]||[0,0,0];
  assert.equal(new Set(b.learned.map(s=>s.key)).size,b.learned.length);
- assert.equal(b.attemptLog.length,(level-1)*3+c.extra);
+ assert.equal(b.attemptLog.length,(level-1)*3+c.extra+Math.max(0,c.starting-2));
  assert.equal(b.totalPages,b.volumes.reduce((n,v)=>n+v.used,0));
  assert(b.learned.slice(0,b.startingLearned).every(s=>s.origin==='Starting'));
  assert(b.learned.slice(b.startingLearned).every(s=>s.origin!=='Starting'));
@@ -19,7 +19,7 @@ for(let i=0;i<1400;i++){
  assert(travel.used<=capacity);
  assert(travel.spells.every(s=>b.learned.find(x=>x.key===s.key).pages===s.pages));
  assert(b.learned.every(s=>selection.has(s.key)||s.pages>capacity-travel.used));
- for(const s of b.learned){assert(s.level<=max);assert(s.level<=maxAccess(s.at));assert(s.pages>=s.level&&s.pages<=s.level+5);if(school)assert(s.schools.includes(school));if(s.roll!==null)assert(s.roll<=b.chance)}
+ for(const s of b.learned){assert(s.level<=max);assert(s.level<=maxAccess(s.at));assert(s.pages>=s.level&&s.pages<=s.level+5);if(school&&!s.given)assert(s.schools.includes(school));if(s.roll!==null)assert(s.roll<=b.chance)}
  assert(b.counts.every(n=>n<=cap));
  for(const v of b.volumes){assert(v.used<=capacity);let index=1;for(const s of v.spells){assert.equal(s.start,index);assert.equal(s.end,s.start+s.pages-1);index=s.end+1}assert.equal(index-1,v.used)}
 }
@@ -60,7 +60,7 @@ assert.equal(copiedWild.spells.find(s=>s.name==="Nahal's Reckless Dweomer").page
 console.log('PASS: 21 Wild Mage-only classifications, filters, normal-wizard exclusion, and marked spell import.');
 
 // Specialist selection and AD&D 2e learning modifiers.
-const {specialistProfiles,profile,barredSpell,isSpecialty,learnModifier,spellChance,pickPreferred,wizardPool,elementsOf,advancedSchoolsOf,isUniversal,isStandardSpecialist}=context.test;
+const {specialistProfiles,profile,barredSpell,isSpecialty,learnModifier,spellChance,pickPreferred,wizardPool,elementsOf,advancedSchoolsOf,isUniversal,isStandardSpecialist,isStarterEssential}=context.test;
 const rawWizard=grouped(selectedRows({kind:'Wizard'}));
 const find=(name,level)=>rawWizard.find(s=>s.name.toLowerCase()===name.toLowerCase()&&(!level||s.level===level));
 const necro=profile('Necromancer'),wildMage=profile('WildMage'),conjurer=profile('Conjurer'),diviner=profile('Diviner'),fireMage=profile('FireElementalist');
@@ -69,7 +69,7 @@ const expectedOpposition={Abjurer:['Alteration','Illusion'],Conjurer:['Greater D
 for(const [id,opposition] of Object.entries(expectedOpposition)){
  assert.deepEqual(Array.from(profile(id).opposition),opposition);
  for(const s of rawWizard){
-  const forbidden=s.wildOnly||s.schools.some(sc=>opposition.includes(sc==='Divination'&&s.level>=5?'Greater Divination':sc));
+  const forbidden=!isStarterEssential(s)&&(s.wildOnly||s.schools.some(sc=>opposition.includes(sc==='Divination'&&s.level>=5?'Greater Divination':sc)));
   assert.equal(barredSpell(s,profile(id)),forbidden,id+' / '+s.name);
  }
 }
@@ -115,11 +115,15 @@ for(const [id,p] of Object.entries(specialistProfiles)){
  }
 }
 assert.equal(generateBook({...config,specialist:'WildMage',intelligence:15}).learned.length,0);
-const lowWild=generateBook({...config,specialist:'WildMage',level:1});
-assert(lowWild.learned.some(s=>s.wildOnly));
-const lowNecro=generateBook({...config,specialist:'Necromancer',level:1});
-assert(lowNecro.learned.some(s=>s.specialty));
-assert.equal(generateBook({...config,specialist:'Necromancer',school:'Illusion'}).learned.length,0);
+try {
+ Math.random=()=>0;
+ const lowWild=generateBook({...config,specialist:'WildMage',level:1,extra:0});
+ assert(lowWild.learned.some(s=>s.wildOnly&&s.roll===1));
+ const lowNecro=generateBook({...config,specialist:'Necromancer',level:1,extra:0});
+ assert(lowNecro.learned.some(s=>s.specialty&&s.roll===1));
+} finally {Math.random=random}
+const restricted=generateBook({...config,specialist:'Necromancer',school:'Illusion'});
+assert.equal(restricted.learned.length,2);assert(restricted.learned.every(s=>s.given));
 console.log('PASS: '+totalSpecialistBooks+' specialist/generalist spellbooks, all opposition schools, adjusted chances, weighted selection, level unlock bonuses, wild access and elemental opposition.');
 
 // Supplemental specialist school classifications and access rules.
@@ -148,8 +152,9 @@ for(const [id,[school,intelligence,own,blocked]] of Object.entries(newProfiles))
  const low=generateBook({...config,specialist:id,intelligence:intelligence-1,level:1});
  assert.equal(low.learned.length,0,id);
  const first=generateBook({...config,specialist:id,intelligence,level:1,extra:0});
- assert.equal(first.learned.length,5);
- assert(first.learned.some(s=>s.specialty),id);
+ assert(first.learned.length>=2&&first.learned.length<=5);
+ assert.equal(first.startingAttempts,3);
+ assert(first.attemptLog.every(a=>!a.spell||a.roll!==null));
  assert(first.learned.some(s=>s.name==='Detect Magic'));
  assert(first.learned.some(s=>s.name==='Read Magic'));
 }
@@ -166,3 +171,33 @@ assert(advancedSchoolsOf(find('Explosive Runes',4)).includes('Geometry'));
 assert(advancedSchoolsOf(find('Monster Summoning VII',9)).includes('Song'));
 assert(barredSpell(find('Fireflow',3),profile('SongMage'))); // Wild Mage only, despite Song tag.
 console.log('PASS: all eight supplemental schools, catalogue tags, Intelligence prerequisites, opposition, universal magic, and Artificer item enchantments.');
+
+// Campaign starting-spell rule: two gifts, every other slot uses a real roll.
+const startingConfig={...config,level:1,intelligence:16,starting:5,extra:0,learnRoll:false};
+for(const [id,p] of Object.entries(specialistProfiles)){
+ const starting={...startingConfig,specialist:id};
+ try{
+  Math.random=()=>0.99999;
+  const failed=generateBook(starting);
+  assert.deepEqual(Array.from(failed.learned,s=>s.name),['Read Magic','Detect Magic'],id);
+  assert.equal(failed.startingGiven,2);assert.equal(failed.startingAttempts,3);
+  assert.equal(failed.startingSuccess,0);assert.equal(failed.startingLearned,2);
+  assert(failed.learned.every(s=>s.given&&s.roll===null));
+  assert(failed.attemptLog.every(a=>a.origin==='Starting'&&a.roll===100&&!a.success));
+  Math.random=()=>0;
+  const succeeded=generateBook(starting);
+  assert.equal(succeeded.startingGiven,2);
+  assert.equal(succeeded.startingSuccess,3);
+  assert.equal(succeeded.startingLearned,5);
+  assert(succeeded.learned.slice(2).every(s=>!s.given&&s.roll===1&&s.chanceUsed===spellChance(s,p,succeeded.chance)));
+  assert(succeeded.learned.slice(2).every(s=>s.level===1));
+ }finally{Math.random=random}
+}
+const onlyGiven=generateBook({...startingConfig,starting:2,specialist:'Necromancer',school:'Necromancy'});
+assert.equal(onlyGiven.learned.length,2);assert.equal(onlyGiven.attemptLog.length,0);
+const startingFound=generateBook({...startingConfig,level:3,extra:2,learnRoll:false});
+assert.equal(startingFound.startingAttempts,3);
+assert.equal(startingFound.laterAttempts,8);
+assert(startingFound.attemptLog.filter(a=>a.origin==='Starting'&&a.spell).every(a=>a.roll!==null));
+assert(startingFound.attemptLog.filter(a=>a.origin!=='Starting'&&a.spell).every(a=>a.roll===null));
+console.log('PASS: Read Magic and Detect Magic are the only starting gifts, failed rolls are not replaced, specialist chances apply, and starting rolls cannot be disabled.');

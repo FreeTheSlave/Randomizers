@@ -351,7 +351,9 @@ const artificerItemSpells=new Set(['2|bind','2|deeppockets','4|enchanted weapon'
 const isStandardSpecialist=p=>p.type==='school'||p.type==='advanced';
 const allSchoolTags=s=>uniq([...s.schools,...advancedSchoolsOf(s)]);
 const fullSchool=(school,level)=>school==='Divination'&&level>=5?'Greater Divination':school;
+const isStarterEssential=s=>s.kind==='Wizard'&&s.level===1&&['read magic','detect magic'].includes(s.name.trim().toLowerCase());
 function barredSpell(s,p){
+ if(isStarterEssential(s))return false;
  if(s.wildOnly&&p.type!=='wild')return true;
  if(p.type==='school')return s.schools.some(sc=>p.opposition.includes(fullSchool(sc,s.level)));
  if(p.type==='advanced'){
@@ -445,47 +447,51 @@ function parseKnownSpells(input){
  return {spells:result.sort(compareBookSpells),unmatched,ambiguous,invalidPages,duplicates};
 }
 function generateBook(config){
- const {level,intelligence,capacity,starting,perLevel,extra,school,learnRoll,essentials,specialist='Mage',specialtyBonus=true}=config;
+ const {level,intelligence,capacity,perLevel,extra,school,learnRoll,specialist='Mage',specialtyBonus=true}=config;
+ const starting=Math.max(2,Math.floor(Number(config.starting)||2));
  const p=profile(specialist),validInt=intelligence>=minInt(p);
  const [intLimit,chance,cap]=validInt?(intTable[intelligence]||[0,0,0]):[0,0,0];
  const pool=wizardPool(p,school);
  const learned=[];const counts=Array(10).fill(0);const seen=new Set();const attemptLog=[];
  let attempted=new Set();
  const available=limit=>pool.filter(s=>s.level<=limit&&counts[s.level]<cap&&!seen.has(s.key)&&!attempted.has(s.key));
- const acquire=(s,origin,at,roll=null,chanceUsed=null)=>{
-  learned.push({...s,origin,at,roll,chanceUsed,pages:s.level+die(6)-1,specialty:isSpecialty(s,p),elements:elementsOf(s)});counts[s.level]++;seen.add(s.key);
+ const acquire=(s,origin,at,roll=null,chanceUsed=null,given=false)=>{
+  learned.push({...s,origin,at,roll,chanceUsed,given,pages:s.level+die(6)-1,specialty:isSpecialty(s,p),elements:elementsOf(s)});counts[s.level]++;seen.add(s.key);
  };
- const attempt=(at,origin)=>{
+ const attempt=(at,origin,preferSpecialty=false)=>{
   const eligible=available(Math.min(intLimit,maxAccess(at)));
   if(!eligible.length){attemptLog.push({at,origin,success:false,reason:'No eligible spell remaining'});return}
   const chosenLevel=pick([...new Set(eligible.map(s=>s.level))]);
-  const spell=pickPreferred(eligible.filter(s=>s.level===chosenLevel),p);attempted.add(spell.key);
+  const choices=eligible.filter(s=>s.level===chosenLevel),own=preferSpecialty?choices.filter(s=>isSpecialty(s,p)):[];
+  const spell=pickPreferred(own.length?own:choices,p);attempted.add(spell.key);
   const chanceUsed=spellChance(spell,p,chance),modifier=learnModifier(spell,p);
-  const roll=learnRoll?die(100):null,success=!learnRoll||roll<=chanceUsed;
+  // All non-essential starting spells ALWAYS require a learning roll.
+  // The later-roll toggle applies only to level-up and found spells.
+  const mustRoll=origin==='Starting'||learnRoll;
+  const roll=mustRoll?die(100):null,success=!mustRoll||roll<=chanceUsed;
   attemptLog.push({at,origin,spell,roll,success,chance:chanceUsed,modifier,specialty:isSpecialty(spell,p)});
   if(success)acquire(spell,origin,at,roll,chanceUsed);
  };
- if(essentials)for(const name of ['Read Magic','Detect Magic']){
-  if(learned.length>=starting)break;
-  const found=available(Math.min(1,intLimit)).find(s=>s.name.toLowerCase()===name.toLowerCase());
-  if(found)acquire(found,'Starting',1);
+ // These two spells are given to every valid wizard, regardless of opposition
+ // or optional school filter, and count toward the starting allocation and INT cap.
+ if(intLimit>=1){
+  const catalogue=grouped(data.filter(s=>s.kind==='Wizard'));
+  for(const name of ['Read Magic','Detect Magic']){
+   const found=catalogue.find(s=>isStarterEssential(s)&&s.name.trim().toLowerCase()===name.toLowerCase());
+   if(found&&counts[1]<cap)acquire(found,'Starting',1,null,null,true);
+  }
  }
- // Include one specialty spell in the starting allocation if space and an eligible spell remain.
- if(learned.length<starting&&p.type!=='mage'&&!learned.some(s=>s.specialty)){
-  const own=available(Math.min(1,intLimit)).filter(s=>isSpecialty(s,p));
-  if(own.length)acquire(pick(own),'Starting',1);
- }
- while(learned.length<starting){
-  const eligible=available(Math.min(1,intLimit));
-  if(!eligible.length)break;
-  acquire(pickPreferred(eligible,p),'Starting',1);
- }
+ const startingGiven=learned.length;
+ // Five default slots: two given spells plus three attempts. Failed rolls are
+ // not replaced. Specialists may try a specialty spell first, but never gain it automatically.
+ for(let i=0;i<starting-2;i++)attempt(1,'Starting',i===0&&p.type!=='mage'&&!learned.some(s=>s.specialty));
  const startingLearned=learned.length;
+ const startingAttempts=attemptLog.length,startingSuccess=attemptLog.filter(a=>a.success).length;
  let bonusLearned=0;
  for(let at=2;at<=level;at++){
   attempted=new Set();
   const limit=Math.min(intLimit,maxAccess(at)),previous=Math.min(intLimit,maxAccess(at-1));
-  // The PHB core specialists receive one guaranteed spell in each newly unlocked spell level.
+  // A separately enabled PHB specialty bonus applies to subsequent spell-level unlocks only.
   if(specialtyBonus&&isStandardSpecialist(p)&&limit>previous){
    const own=available(limit).filter(s=>s.level===limit&&isSpecialty(s,p));
    if(own.length){acquire(pick(own),'Specialty bonus',at);bonusLearned++}
@@ -494,8 +500,8 @@ function generateBook(config){
  }
  for(let i=0;i<extra;i++)attempt(level,'Found');
  learned.sort(compareBookSpells);
- const volumes=packVolumes(learned,capacity);
- return {config:{...config,specialist,specialtyBonus},profile:p,learned,volumes,attemptLog,counts,startingLearned,bonusLearned,chance,cap,maxLevel:Math.min(intLimit,maxAccess(level)),intLimit,success:attemptLog.filter(x=>x.success).length,totalPages:learned.reduce((n,s)=>n+s.pages,0)};
+ const volumes=packVolumes(learned,capacity),laterAttempts=attemptLog.length-startingAttempts,laterSuccess=attemptLog.filter(a=>a.origin!=='Starting'&&a.success).length;
+ return {config:{...config,starting,specialist,specialtyBonus},profile:p,learned,volumes,attemptLog,counts,startingLearned,startingGiven,startingAttempts,startingSuccess,laterAttempts,laterSuccess,bonusLearned,chance,cap,maxLevel:Math.min(intLimit,maxAccess(level)),intLimit,success:startingSuccess+laterSuccess,totalPages:learned.reduce((n,s)=>n+s.pages,0)};
 }
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const spellNameHtml=s=>escape(s.name)+(s.wildOnly?' <span class="wild-tag">WILD MAGE ONLY</span>':'');
@@ -590,14 +596,14 @@ $('wizardLevel').addEventListener('input',updateInt);$('intelligence').addEventL
 $('specialistEnabled').addEventListener('change',changeSpecialist);$('specialist').addEventListener('change',changeSpecialist);
 changeSpecialist();
 function bookConfig(){
- return {level:numberField('wizardLevel',1,30,5),intelligence:Number(field('intelligence')),capacity:Number(field('capacity')),starting:numberField('starting',0,30,5),perLevel:numberField('perLevel',0,20,3),extra:numberField('extra',0,200,3),school:field('bookSchool'),specialist:selectedSpecialist(),specialtyBonus:$('specialtyBonus').checked,learnRoll:$('learnRoll').checked,essentials:$('essentials').checked};
+ return {level:numberField('wizardLevel',1,30,5),intelligence:Number(field('intelligence')),capacity:Number(field('capacity')),starting:numberField('starting',2,30,5),perLevel:numberField('perLevel',0,20,3),extra:numberField('extra',0,200,3),school:field('bookSchool'),specialist:selectedSpecialist(),specialtyBonus:$('specialtyBonus').checked,learnRoll:$('learnRoll').checked};
 }
 function rollBook(){
  if($('rollBook').disabled)return;
  currentBook=generateBook(bookConfig());volumeIndex=0;travelSelection.generated.clear();updateInt();renderBook();
 }
 $('rollBook').addEventListener('click',rollBook);
-$('resetBook').addEventListener('click',()=>{for(const [id,v] of Object.entries({wizardLevel:5,intelligence:15,capacity:100,starting:5,perLevel:3,extra:3,bookSchool:'',specialist:'Abjurer'}))$(id).value=v;$('specialistEnabled').checked=false;$('learnRoll').checked=$('essentials').checked=$('specialtyBonus').checked=true;changeSpecialist()});
+$('resetBook').addEventListener('click',()=>{for(const [id,v] of Object.entries({wizardLevel:5,intelligence:15,capacity:100,starting:5,perLevel:3,extra:3,bookSchool:'',specialist:'Abjurer'}))$(id).value=v;$('specialistEnabled').checked=false;$('learnRoll').checked=$('specialtyBonus').checked=true;changeSpecialist()});
 const wizardTitle=c=>c.specialist&&c.specialist!=='Mage'?profile(c.specialist).name:'wizard';
 function renderBook(){
  const b=currentBook,c=b.config,v=b.volumes[volumeIndex],volCount=b.volumes.length;
@@ -605,9 +611,9 @@ function renderBook(){
  $('copyBook').disabled=b.learned.length===0; $('openTravel').disabled=b.learned.length===0;
  let last='';
  const rows=v.spells.map(s=>{let group='';const label=spellGroup(s);if(label!==last){last=label;group='<tr class="level-divider"><td colspan="4">'+label+'</td></tr>'}
- return group+'<tr><td>'+spellNameHtml(s)+(s.specialty?'<span class="specialty-tag">SPECIALTY</span>':'')+'<span class="table-sub">'+escape(s.schools.join(' / '))+' · '+escape(s.sources.join(' / '))+(b.profile.type==='advanced'&&advancedSchoolsOf(s).length?' · '+escape(advancedSchoolsOf(s).join(' / ')):'')+(b.profile.type==='advanced'&&isUniversal(s)?' · Universal magic':'')+(b.profile.type==='element'&&s.elements.length?' · '+escape(s.elements.join(' / ')):'')+'</span></td><td class="num">'+s.start+(s.start===s.end?'':'–'+s.end)+'</td><td class="num">'+s.pages+'</td><td>'+escape(s.origin)+(s.origin==='Level-up'||s.origin==='Specialty bonus'?' · L'+s.at:'')+'</td></tr>'}).join('');
- const notes=b.startingLearned<c.starting?'<div class="notice">Only '+b.startingLearned+' starting spells could be learned under the selected Intelligence or school limit.</div>':'';
- html('bookResults','<div class="stats"><div><small>Spells learned</small><strong>'+b.learned.length+'</strong></div><div><small>Total pages used</small><strong>'+b.totalPages+'</strong></div><div><small>Volumes</small><strong>'+volCount+'</strong></div></div><p class="summary-note">'+b.startingLearned+' starting spells · '+b.success+' of '+b.attemptLog.length+' later attempts successful'+(b.bonusLearned?' · '+b.bonusLearned+' automatic specialty spells':'')+(b.profile.type!=='mage'?' · '+b.learned.filter(s=>s.specialty).length+' specialty spells':'')+(c.learnRoll?' · '+chanceText(b.chance,b.profile):' · Learn rolls disabled')+'</p>'+notes+(volCount>1?'<div class="volume-tabs" aria-label="Spellbook volumes">'+b.volumes.map((x,i)=>'<button class="volume-tab '+(i===volumeIndex?'active':'')+'" data-volume="'+i+'">Volume '+(i+1)+' · '+x.used+'/'+c.capacity+' pg</button>').join('')+'</div>':'')+'<div class="volume-header"><h3>Spellbook'+(volCount>1?' '+(volumeIndex+1):'')+'</h3><button class="copy" id="copyVolume" '+(!v.spells.length?'disabled':'')+'>Copy volume</button></div><div class="page-info"><span>'+v.used+' / '+c.capacity+' pages used</span><span>'+(c.capacity-v.used)+' blank pages</span></div><div class="meter" role="progressbar" aria-label="Pages used" aria-valuenow="'+v.used+'" aria-valuemax="'+c.capacity+'"><div style="width:'+v.used/c.capacity*100+'%"></div></div>'+(v.spells.length?'<div class="table-wrap"><table><thead><tr><th>Spell</th><th class="num">Page range</th><th class="num">Pages</th><th>Acquired</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty"><div><h3>Empty spellbook</h3><p>No spells were learned. Change the settings or generate again.</p></div></div>')+'<details class="roll-details"><summary>View learning rolls ('+b.attemptLog.length+')</summary><ul>'+b.attemptLog.map(a=>'<li>L'+a.at+' · '+escape(a.origin)+' · '+(a.spell?spellNameHtml(a.spell)+(a.roll===null?'':' · d100: '+a.roll+' vs '+a.chance+'%'+(a.modifier?' ('+(a.modifier>0?'+':'')+a.modifier+' pts)':''))+(a.success?' — Learned':' — Failed'):escape(a.reason))+'</li>').join('')+'</ul></details>');
+ return group+'<tr><td>'+spellNameHtml(s)+(s.specialty?'<span class="specialty-tag">SPECIALTY</span>':'')+'<span class="table-sub">'+escape(s.schools.join(' / '))+' · '+escape(s.sources.join(' / '))+(b.profile.type==='advanced'&&advancedSchoolsOf(s).length?' · '+escape(advancedSchoolsOf(s).join(' / ')):'')+(b.profile.type==='advanced'&&isUniversal(s)?' · Universal magic':'')+(b.profile.type==='element'&&s.elements.length?' · '+escape(s.elements.join(' / ')):'')+'</span></td><td class="num">'+s.start+(s.start===s.end?'':'–'+s.end)+'</td><td class="num">'+s.pages+'</td><td>'+escape(s.origin)+(s.given?' · Given':s.origin==='Starting'?' · Rolled':s.origin==='Level-up'||s.origin==='Specialty bonus'?' · L'+s.at:'')+'</td></tr>'}).join('');
+ const notes=b.startingLearned<c.starting?'<div class="notice">'+b.startingLearned+' of '+c.starting+' starting spells acquired. Failed or unavailable starting spell attempts are not replaced.</div>':'';
+ html('bookResults','<div class="stats"><div><small>Spells learned</small><strong>'+b.learned.length+'</strong></div><div><small>Total pages used</small><strong>'+b.totalPages+'</strong></div><div><small>Volumes</small><strong>'+volCount+'</strong></div></div><p class="summary-note">'+b.startingLearned+' starting spells ('+b.startingGiven+' given; '+b.startingSuccess+'/'+b.startingAttempts+' learning attempts successful) · '+b.laterSuccess+' of '+b.laterAttempts+' later attempts successful'+(b.bonusLearned?' · '+b.bonusLearned+' automatic specialty spells':'')+(b.profile.type!=='mage'?' · '+b.learned.filter(s=>s.specialty).length+' specialty spells':'')+(c.learnRoll?' · '+chanceText(b.chance,b.profile):' · Later learning rolls disabled')+'</p>'+notes+(volCount>1?'<div class="volume-tabs" aria-label="Spellbook volumes">'+b.volumes.map((x,i)=>'<button class="volume-tab '+(i===volumeIndex?'active':'')+'" data-volume="'+i+'">Volume '+(i+1)+' · '+x.used+'/'+c.capacity+' pg</button>').join('')+'</div>':'')+'<div class="volume-header"><h3>Spellbook'+(volCount>1?' '+(volumeIndex+1):'')+'</h3><button class="copy" id="copyVolume" '+(!v.spells.length?'disabled':'')+'>Copy volume</button></div><div class="page-info"><span>'+v.used+' / '+c.capacity+' pages used</span><span>'+(c.capacity-v.used)+' blank pages</span></div><div class="meter" role="progressbar" aria-label="Pages used" aria-valuenow="'+v.used+'" aria-valuemax="'+c.capacity+'"><div style="width:'+v.used/c.capacity*100+'%"></div></div>'+(v.spells.length?'<div class="table-wrap"><table><thead><tr><th>Spell</th><th class="num">Page range</th><th class="num">Pages</th><th>Acquired</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty"><div><h3>Empty spellbook</h3><p>No spells were learned. Change the settings or generate again.</p></div></div>')+'<details class="roll-details"><summary>View learning rolls ('+b.attemptLog.length+')</summary><ul>'+b.attemptLog.map(a=>'<li>L'+a.at+' · '+escape(a.origin)+' · '+(a.spell?spellNameHtml(a.spell)+(a.roll===null?'':' · d100: '+a.roll+' vs '+a.chance+'%'+(a.modifier?' ('+(a.modifier>0?'+':'')+a.modifier+' pts)':''))+(a.success?' — Learned':' — Failed'):escape(a.reason))+'</li>').join('')+'</ul></details>');
  for(const el of document.querySelectorAll('[data-volume]'))el.addEventListener('click',()=>{volumeIndex=Number(el.dataset.volume);renderBook()});
  $('copyVolume').addEventListener('click',()=>copyText(formatBook(b,volumeIndex)));
 }
