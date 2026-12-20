@@ -2,7 +2,7 @@ const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/st
 const context=vm.createContext({window:{},console,Math});
 vm.runInContext(fs.readFileSync(__dirname+'/spells.js','utf8'),context);
 const source=fs.readFileSync(__dirname+'/app.js','utf8').split('const escape=')[0];
-vm.runInContext(source+';globalThis.test={generateBook,grouped,selectedRows,all: data,intTable,maxAccess,parseKnownSpells,fillTravel,layoutSpells,compareBookSpells};',context);
+vm.runInContext(source+';globalThis.test={generateBook,grouped,selectedRows,all: data,intTable,maxAccess,parseKnownSpells,fillTravel,layoutSpells,compareBookSpells,specialistProfiles,profile,barredSpell,isSpecialty,learnModifier,spellChance,pickPreferred,wizardPool,elementsOf};',context);
 const {generateBook,grouped,selectedRows,all,intTable,maxAccess,parseKnownSpells,fillTravel,layoutSpells,compareBookSpells}=context.test;
 assert.equal(all.length,892);assert.equal(grouped(all).length,873);
 for(let i=0;i<1400;i++){
@@ -58,3 +58,66 @@ assert.equal(copiedWild.spells.length,4);
 assert(copiedWild.spells.every(s=>s.wildOnly));
 assert.equal(copiedWild.spells.find(s=>s.name==="Nahal's Reckless Dweomer").pages,3);
 console.log('PASS: 21 Wild Mage-only classifications, filters, normal-wizard exclusion, and marked spell import.');
+
+// Specialist selection and AD&D 2e learning modifiers.
+const {specialistProfiles,profile,barredSpell,isSpecialty,learnModifier,spellChance,pickPreferred,wizardPool,elementsOf}=context.test;
+const rawWizard=grouped(selectedRows({kind:'Wizard'}));
+const find=(name,level)=>rawWizard.find(s=>s.name.toLowerCase()===name.toLowerCase()&&(!level||s.level===level));
+const necro=profile('Necromancer'),wildMage=profile('WildMage'),conjurer=profile('Conjurer'),diviner=profile('Diviner'),fireMage=profile('FireElementalist');
+assert(!Object.keys(specialistProfiles).some(name=>/chrono/i.test(name)));
+const expectedOpposition={Abjurer:['Alteration','Illusion'],Conjurer:['Greater Divination','Evocation'],Diviner:['Conjuration'],Enchanter:['Evocation','Necromancy'],Illusionist:['Necromancy','Evocation','Abjuration'],Invoker:['Enchantment','Conjuration'],Necromancer:['Illusion','Enchantment'],Transmuter:['Abjuration','Necromancy']};
+for(const [id,opposition] of Object.entries(expectedOpposition)){
+ assert.deepEqual(Array.from(profile(id).opposition),opposition);
+ for(const s of rawWizard){
+  const forbidden=s.wildOnly||s.schools.some(sc=>opposition.includes(sc==='Divination'&&s.level>=5?'Greater Divination':sc));
+  assert.equal(barredSpell(s,profile(id)),forbidden,id+' / '+s.name);
+ }
+}
+assert.equal(barredSpell(find('Invisibility',2),necro),true);
+assert.equal(barredSpell(find('Charm Person',1),necro),true);
+assert.equal(barredSpell(find('Read Magic',1),conjurer),false);
+assert.equal(learnModifier(find('Read Magic',1),diviner),15);
+assert(rawWizard.some(s=>s.level>=5&&s.schools.includes('Divination')&&barredSpell(s,conjurer)));
+assert.equal(spellChance(find('Magic Missile'),necro,65),50);
+const necroSpell=rawWizard.find(s=>s.schools.includes('Necromancy')&&!barredSpell(s,necro));
+assert.equal(spellChance(necroSpell,necro,65),80);
+const wildSpell=find("Nahal's Reckless Dweomer");
+assert.equal(spellChance(wildSpell,wildMage,70),80);
+assert.equal(spellChance(find('Magic Missile'),wildMage,70),65);
+assert.equal(spellChance(wildSpell,profile('Mage'),70),0);
+assert.equal(spellChance(necroSpell,necro,95),100);
+assert.equal(spellChance(find('Fireball'),fireMage,65),90);
+assert.equal(spellChance(find('Fly'),fireMage,65),80);
+assert.equal(spellChance(find('Magic Missile'),fireMage,65),40);
+assert.equal(barredSpell(find('Ice Storm'),fireMage),true);
+assert.equal(barredSpell(find('Conjure Elemental'),fireMage),false);
+assert(elementsOf(find("Maximillian's Earthen Grasp")).includes('Earth'));
+const random=Math.random;
+try{
+ Math.random=()=>0.74;assert.equal(pickPreferred([necroSpell,find('Magic Missile')],necro),necroSpell);
+ Math.random=()=>0.76;assert.equal(pickPreferred([necroSpell,find('Magic Missile')],necro).name,'Magic Missile');
+}finally{Math.random=random}
+const config={level:20,intelligence:18,capacity:100,starting:5,perLevel:3,extra:10,school:'',learnRoll:true,essentials:true};
+let totalSpecialistBooks=0;
+for(const [id,p] of Object.entries(specialistProfiles)){
+ for(let i=0;i<65;i++){
+  const b=generateBook({...config,specialist:id,level:1+(i%30),intelligence:16+i%10,capacity:i%2?50:100,specialtyBonus:i%3!==0,learnRoll:i%4!==0});
+  totalSpecialistBooks++;
+  assert(b.learned.every(s=>!barredSpell(s,p)));
+  assert(b.attemptLog.every(a=>!a.spell||!barredSpell(a.spell,p)));
+  assert(b.learned.every(s=>s.level<=b.maxLevel&&s.level<=maxAccess(s.at)&&s.pages>=s.level&&s.pages<=s.level+5));
+  assert(b.learned.every((s,i)=>!i||compareBookSpells(b.learned[i-1],s)<=0));
+  assert(b.volumes.every(v=>v.used<=b.config.capacity));assert(b.counts.every(n=>n<=b.cap));
+  assert.equal(new Set(b.learned.map(s=>s.key)).size,b.learned.length);
+  for(const a of b.attemptLog){if(!a.spell)continue;assert.equal(a.chance,spellChance(a.spell,p,b.chance));assert.equal(a.success,a.roll===null||a.roll<=a.chance)}
+  for(const s of b.learned){if(s.roll!==null)assert(s.roll<=s.chanceUsed);if(s.origin==='Specialty bonus'){assert.equal(p.type,'school');assert(s.specialty);assert.equal(s.level,maxAccess(s.at));assert.equal(s.roll,null)}}
+  if(p.type!=='school'||!b.config.specialtyBonus)assert.equal(b.bonusLearned,0);
+ }
+}
+assert.equal(generateBook({...config,specialist:'WildMage',intelligence:15}).learned.length,0);
+const lowWild=generateBook({...config,specialist:'WildMage',level:1});
+assert(lowWild.learned.some(s=>s.wildOnly));
+const lowNecro=generateBook({...config,specialist:'Necromancer',level:1});
+assert(lowNecro.learned.some(s=>s.specialty));
+assert.equal(generateBook({...config,specialist:'Necromancer',school:'Illusion'}).learned.length,0);
+console.log('PASS: '+totalSpecialistBooks+' specialist/generalist spellbooks, all opposition schools, adjusted chances, weighted selection, level unlock bonuses, wild access and elemental opposition.');
