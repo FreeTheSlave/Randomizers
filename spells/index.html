@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spell Randomizer · Erithael</title>
 <meta name="description" content="AD&D 2nd Edition random spells and wizard spellbooks.">
-<link rel="stylesheet" href="style.css?v=specialists-1">
-<script defer src="spells.js"></script><script defer src="app.js?v=specialists-1"></script>
+<link rel="stylesheet" href="style.css?v=specialists-2">
+<script defer src="spells.js"></script><script defer src="app.js?v=specialists-2"></script>
 </head>
 <body>
 <header class="topbar"><a class="brand" href="../" aria-label="Return to Randomizers hub"><div class="sigil" aria-hidden="true">✦</div><div>ERITHAEL <span> / </span> DND ADMIN TOOLS</div></a><span class="edition">AD&D 2nd Edition</span></header>
@@ -59,7 +59,7 @@
 </div>
 <button class="primary" id="rollBook">Generate spellbook <span aria-hidden="true">✦</span></button>
 <button class="secondary" id="resetBook">Reset wizard</button>
-<details class="rules"><summary>Generation rules</summary><p>Starting spells are learned automatically. Each subsequent wizard level grants the selected number of attempts, not guaranteed successes. Additional spells are attempted at the final level. A random eligible spell level is chosen for each attempt; Intelligence governs the chance to learn, maximum spell level and maximum known per level. Duplicate spells are excluded.</p><p>Each learned spell uses its level + 1d6 − 1 pages. Starting spells are recorded first in the order learned. The rest are sorted by spell level and name, then packed into volumes without splitting spells. The wizard may own multiple volumes if needed. Specialists favor their own spells with triple selection weight; a specialty spell is included among starting spells when possible. Core specialists use +15 / −15 percentage points to learn and may receive one automatic specialty spell when a new spell level unlocks. Wild Mages use +10 / −5; only they can learn wild magic. Elementalists use +25 for their element, +15 for other permitted elements and −25 for non-elemental spells. Opposed schools are excluded, including spells listed in multiple schools if any is opposed. Conjurers retain lesser divination (levels 1–4). Elemental classification is based on the available school lists; generic all-element spells are allowed in permitted forms. The school restriction further narrows the eligible pool.</p></details>
+<details class="rules"><summary>Generation rules</summary><p>Starting spells are learned automatically. Each subsequent wizard level grants the selected number of attempts, not guaranteed successes. Additional spells are attempted at the final level. A random eligible spell level is chosen for each attempt; Intelligence governs the chance to learn, maximum spell level and maximum known per level. Duplicate spells are excluded.</p><p>Each learned spell uses its level + 1d6 − 1 pages. Starting spells are recorded first in the order learned. The rest are sorted by spell level and name, then packed into volumes without splitting spells. The wizard may own multiple volumes if needed. Specialists favor their own spells with triple selection weight; a specialty spell is included among starting spells when possible. Philosophy, Effect (non-elemental) and Thaumaturgy (non-wild) specialists use +15 / −15 percentage points to learn and may receive one automatic specialty spell when a new spell level unlocks. Wild Mages use +10 / −5; only they can learn wild magic. Elementalists use +25 for their element, +15 for other permitted elements and −25 for non-elemental spells. Opposed schools are excluded, including spells listed in multiple schools if any is opposed. Conjurers retain lesser divination (levels 1–4). The eight supplemental specialists follow the Player’s Option school lists and have access to universal magic. Artificers may enchant nonliving items. Elemental classification is based on the available school lists; generic all-element spells are allowed in permitted forms. The school restriction further narrows the eligible pool.</p></details>
 </section>
 <section class="panel result">
 <div class="result-header"><div><h2>Generated spellbook</h2><p id="bookSubtitle">Your wizard’s collection will appear here.</p></div><div class="header-actions"><button class="copy" id="openTravel" disabled>Make traveling book</button><button class="copy" id="copyBook" disabled>Copy all volumes</button></div></div>
@@ -86,7 +86,7 @@
 <div id="travelResults" class="result-body" aria-live="polite"></div>
 </section>
 </div>
-<footer><span>Spell data: <a href="https://freetheslave.github.io/2eSpells/" target="_blank" rel="noopener">2e Spell List</a></span><span>Page rule: spell level + 1d6 − 1 · <a href="https://adnd2e.fandom.com/wiki/Spell_Books_(DMG)" target="_blank" rel="noopener">Spell Books (DMG)</a> · <a href="https://regalgoblins.com/2erules/PHB/DD01474.htm" target="_blank" rel="noopener">Specialist rules (PHB)</a></span></footer>
+<footer><span>Spell data: <a href="https://freetheslave.github.io/2eSpells/" target="_blank" rel="noopener">2e Spell List</a></span><span>Page rule: spell level + 1d6 − 1 · <a href="https://adnd2e.fandom.com/wiki/Spell_Books_(DMG)" target="_blank" rel="noopener">Spell Books (DMG)</a> · <a href="https://regalgoblins.com/2erules/PHB/DD01474.htm" target="_blank" rel="noopener">Specialist rules (PHB)</a> · <a href="https://regalgoblins.com/2erules/SM/DD03384.htm" target="_blank" rel="noopener">Universal magic (S&amp;M)</a></span></footer>
 <div id="toast" role="status" class="toast" hidden></div>
 </main>
 </body></html>

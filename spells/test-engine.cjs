@@ -2,7 +2,7 @@ const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/st
 const context=vm.createContext({window:{},console,Math});
 vm.runInContext(fs.readFileSync(__dirname+'/spells.js','utf8'),context);
 const source=fs.readFileSync(__dirname+'/app.js','utf8').split('const escape=')[0];
-vm.runInContext(source+';globalThis.test={generateBook,grouped,selectedRows,all: data,intTable,maxAccess,parseKnownSpells,fillTravel,layoutSpells,compareBookSpells,specialistProfiles,profile,barredSpell,isSpecialty,learnModifier,spellChance,pickPreferred,wizardPool,elementsOf};',context);
+vm.runInContext(source+';globalThis.test={generateBook,grouped,selectedRows,all: data,intTable,maxAccess,parseKnownSpells,fillTravel,layoutSpells,compareBookSpells,specialistProfiles,profile,barredSpell,isSpecialty,learnModifier,spellChance,pickPreferred,wizardPool,elementsOf,advancedSchoolsOf,isUniversal,isStandardSpecialist};',context);
 const {generateBook,grouped,selectedRows,all,intTable,maxAccess,parseKnownSpells,fillTravel,layoutSpells,compareBookSpells}=context.test;
 assert.equal(all.length,892);assert.equal(grouped(all).length,873);
 for(let i=0;i<1400;i++){
@@ -60,7 +60,7 @@ assert.equal(copiedWild.spells.find(s=>s.name==="Nahal's Reckless Dweomer").page
 console.log('PASS: 21 Wild Mage-only classifications, filters, normal-wizard exclusion, and marked spell import.');
 
 // Specialist selection and AD&D 2e learning modifiers.
-const {specialistProfiles,profile,barredSpell,isSpecialty,learnModifier,spellChance,pickPreferred,wizardPool,elementsOf}=context.test;
+const {specialistProfiles,profile,barredSpell,isSpecialty,learnModifier,spellChance,pickPreferred,wizardPool,elementsOf,advancedSchoolsOf,isUniversal,isStandardSpecialist}=context.test;
 const rawWizard=grouped(selectedRows({kind:'Wizard'}));
 const find=(name,level)=>rawWizard.find(s=>s.name.toLowerCase()===name.toLowerCase()&&(!level||s.level===level));
 const necro=profile('Necromancer'),wildMage=profile('WildMage'),conjurer=profile('Conjurer'),diviner=profile('Diviner'),fireMage=profile('FireElementalist');
@@ -110,8 +110,8 @@ for(const [id,p] of Object.entries(specialistProfiles)){
   assert(b.volumes.every(v=>v.used<=b.config.capacity));assert(b.counts.every(n=>n<=b.cap));
   assert.equal(new Set(b.learned.map(s=>s.key)).size,b.learned.length);
   for(const a of b.attemptLog){if(!a.spell)continue;assert.equal(a.chance,spellChance(a.spell,p,b.chance));assert.equal(a.success,a.roll===null||a.roll<=a.chance)}
-  for(const s of b.learned){if(s.roll!==null)assert(s.roll<=s.chanceUsed);if(s.origin==='Specialty bonus'){assert.equal(p.type,'school');assert(s.specialty);assert.equal(s.level,maxAccess(s.at));assert.equal(s.roll,null)}}
-  if(p.type!=='school'||!b.config.specialtyBonus)assert.equal(b.bonusLearned,0);
+  for(const s of b.learned){if(s.roll!==null)assert(s.roll<=s.chanceUsed);if(s.origin==='Specialty bonus'){assert(isStandardSpecialist(p));assert(s.specialty);assert.equal(s.level,maxAccess(s.at));assert.equal(s.roll,null)}}
+  if(!isStandardSpecialist(p)||!b.config.specialtyBonus)assert.equal(b.bonusLearned,0);
  }
 }
 assert.equal(generateBook({...config,specialist:'WildMage',intelligence:15}).learned.length,0);
@@ -121,3 +121,48 @@ const lowNecro=generateBook({...config,specialist:'Necromancer',level:1});
 assert(lowNecro.learned.some(s=>s.specialty));
 assert.equal(generateBook({...config,specialist:'Necromancer',school:'Illusion'}).learned.length,0);
 console.log('PASS: '+totalSpecialistBooks+' specialist/generalist spellbooks, all opposition schools, adjusted chances, weighted selection, level unlock bonuses, wild access and elemental opposition.');
+
+// Supplemental specialist school classifications and access rules.
+const newProfiles={
+ Dimensionalist:['Dimension',16,'Detect Phase','Charm Person'],
+ ForceMage:['Force',12,'Magic Missile','Detect Phase'],
+ Mentalist:['Mentalism',15,'Charm Person','Enlarge'],
+ ShadowMage:['Shadow',15,'Spook','Magic Missile'],
+ Alchemist:['Alchemy',15,'Grease','Phantasmal Force'],
+ Artificer:['Artifice',12,'Mending','Charm Person'],
+ Geometer:['Geometry',15,'Alarm','Charm Person'],
+ SongMage:['Song',14,'Sleep','Magic Missile']
+};
+for(const [id,[school,intelligence,own,blocked]] of Object.entries(newProfiles)){
+ const p=profile(id);
+ assert.equal(p.type,'advanced');assert.equal(p.school,school);assert.equal(p.minInt,intelligence);
+ const ownSpell=find(own),blockedSpell=find(blocked);
+ assert(ownSpell&&blockedSpell);
+ assert(advancedSchoolsOf(ownSpell).includes(school),own);
+ assert(!barredSpell(ownSpell,p));assert(barredSpell(blockedSpell,p),id+' / '+blocked);
+ assert.equal(spellChance(ownSpell,p,65),80);
+ assert.equal(spellChance(blockedSpell,p,65),0);
+ assert(wizardPool(p,school).every(s=>advancedSchoolsOf(s).includes(school)));
+ assert(wizardPool(p,school).length>0);
+ assert(grouped(selectedRows({kind:'Wizard',school})).every(s=>advancedSchoolsOf(s).includes(school)));
+ const low=generateBook({...config,specialist:id,intelligence:intelligence-1,level:1});
+ assert.equal(low.learned.length,0,id);
+ const first=generateBook({...config,specialist:id,intelligence,level:1,extra:0});
+ assert.equal(first.learned.length,5);
+ assert(first.learned.some(s=>s.specialty),id);
+ assert(first.learned.some(s=>s.name==='Detect Magic'));
+ assert(first.learned.some(s=>s.name==='Read Magic'));
+}
+assert.equal(barredSpell(find('ESP'),profile('ForceMage')),true);
+assert.equal(barredSpell(find('Read Magic'),profile('ForceMage')),false);
+assert.equal(barredSpell(find('Detect Magic'),profile('SongMage')),false);
+assert.equal(barredSpell(find('Non-Detection'),profile('ShadowMage')),true);
+assert.equal(barredSpell(find('Enchanted Weapon'),profile('Artificer')),false);
+assert.equal(barredSpell(find('Magic Staff'),profile('Artificer')),false);
+assert.equal(barredSpell(find('Enchant an Item'),profile('Artificer')),false);
+assert.equal(barredSpell(find('Magic Jar'),profile('Artificer')),true);
+assert(isUniversal(find('Greater Permanency',8)));
+assert(advancedSchoolsOf(find('Explosive Runes',4)).includes('Geometry'));
+assert(advancedSchoolsOf(find('Monster Summoning VII',9)).includes('Song'));
+assert(barredSpell(find('Fireflow',3),profile('SongMage'))); // Wild Mage only, despite Song tag.
+console.log('PASS: all eight supplemental schools, catalogue tags, Intelligence prerequisites, opposition, universal magic, and Artificer item enchantments.');
