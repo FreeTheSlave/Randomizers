@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spell Randomizer · Erithael</title>
+<meta name="description" content="AD&D 2nd Edition random spells and wizard spellbooks.">
+<link rel="stylesheet" href="style.css">
+<script defer src="spells.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="../" aria-label="Return to Randomizers hub"><div class="sigil" aria-hidden="true">✦</div><div>ERITHAEL <span> / </span> DND ADMIN TOOLS</div></a><span class="edition">AD&D 2nd Edition</span></header>
+<main>
+<div class="intro"><div><h1>Spell Randomizer</h1><p>Select spells and generate a wizard’s spellbook for your campaign.</p></div><div class="catalogue"><span class="small-dot"></span><span id="catalogueCount">Loading catalogue…</span></div></div>
+<nav class="tabs" aria-label="Randomizer modes">
+<button class="tab active" data-mode="spell" aria-selected="true"><span aria-hidden="true">✧</span> Random Spells</button>
+<button class="tab" data-mode="book" aria-selected="false"><span aria-hidden="true">▤</span> Wizard Spellbook</button>
+<button class="tab" data-mode="travel" aria-selected="false"><span aria-hidden="true">▥</span> Traveling Spellbook</button>
+</nav>
+<div id="spellMode" class="workspace">
+<section class="panel settings">
+<div class="panel-header"><h2>Spell filters</h2><p>Choose any combination of filters.</p></div>
+<div class="fields">
+<label>Spell list<select id="spellClass"><option value="">All spells</option><option>Wizard</option><option>Cleric</option></select></label>
+<div class="field-row"><label>Spell level<select id="spellLevel"></select></label><label>Quantity<input type="number" id="quantity" min="1" max="100" value="1"></label></div>
+<label>School of magic<select id="school"></select></label>
+<label>Priest sphere<select id="sphere"></select></label>
+<label>Source<select id="source"></select></label>
+<label>Wild Mage-only spells<select id="wildFilter"><option value="">Include (marked)</option><option value="exclude">Exclude</option><option value="only">Wild Mage only</option></select></label>
+</div>
+<div class="match"><span id="matchCount">—</span> matching spells</div>
+<button class="primary" id="rollSpell">Randomize spells <span aria-hidden="true">✦</span></button>
+<button class="secondary" id="resetSpell">Reset filters</button>
+</section>
+<section class="panel result">
+<div class="result-header"><div><h2>Rolled spells</h2><p id="spellSubtitle">Your results will appear here.</p></div><button class="copy" id="copySpells" disabled>Copy spells</button></div>
+<div id="spellResults" aria-live="polite" class="result-body"></div>
+</section>
+</div>
+<div id="bookMode" class="workspace" hidden>
+<section class="panel settings">
+<div class="panel-header"><h2>Wizard details</h2><p>Determine the spells learned over a wizard’s career.</p></div>
+<div class="fields">
+<div class="field-row"><label>Wizard level<input type="number" id="wizardLevel" value="5" min="1" max="30"></label><label>Intelligence<select id="intelligence"></select></label></div>
+<div class="int-summary"><div><small>Learn spell</small><strong id="chance">65%</strong></div><div><small>Max spell level</small><strong id="maxLevel">3rd</strong></div><div><small>Max / level</small><strong id="maxKnown">11</strong></div></div>
+<label>Spellbook capacity<select id="capacity"><option value="50">50 pages</option><option value="100" selected>100 pages</option></select></label>
+<div class="field-row"><label>Starting spells<input id="starting" type="number" min="0" max="30" value="5"></label><label>Attempts / level-up<input id="perLevel" type="number" min="0" max="20" value="3"></label></div>
+<label>Additional spells encountered<input id="extra" type="number" min="0" max="200" value="3"><span class="field-note">Random eligible spell levels, based on the final wizard level and Intelligence.</span></label>
+<label>School restriction<select id="bookSchool"></select></label>
+<label>Wild Mage-only spells<select id="bookWild"><option value="">Include (marked)</option><option value="exclude">Exclude</option></select></label>
+<label class="check"><input type="checkbox" id="learnRoll" checked><span>Roll Chance to Learn for level-up and found spells</span></label>
+<label class="check"><input type="checkbox" id="essentials" checked><span>Include Read Magic and Detect Magic among starting spells (when eligible)</span></label>
+</div>
+<button class="primary" id="rollBook">Generate spellbook <span aria-hidden="true">✦</span></button>
+<button class="secondary" id="resetBook">Reset wizard</button>
+<details class="rules"><summary>Generation rules</summary><p>Starting spells are learned automatically. Each subsequent wizard level grants the selected number of attempts, not guaranteed successes. Additional spells are attempted at the final level. A random eligible spell level is chosen for each attempt; Intelligence governs the chance to learn, maximum spell level and maximum known per level. Duplicate spells are excluded.</p><p>Each learned spell uses its level + 1d6 − 1 pages. Starting spells are recorded first in the order learned. The rest are sorted by spell level and name, then packed into volumes without splitting spells. The wizard may own multiple volumes if needed. Wild Mage-only spells are marked using the Tome of Magic Wild Magic list and can be excluded. No specialist modifiers are applied; the school restriction simply limits eligible spells.</p></details>
+</section>
+<section class="panel result">
+<div class="result-header"><div><h2>Generated spellbook</h2><p id="bookSubtitle">Your wizard’s collection will appear here.</p></div><div class="header-actions"><button class="copy" id="openTravel" disabled>Make traveling book</button><button class="copy" id="copyBook" disabled>Copy all volumes</button></div></div>
+<div id="bookResults" class="result-body" aria-live="polite"></div>
+</section>
+</div>
+<div id="travelMode" class="workspace" hidden>
+<section class="panel settings">
+<div class="panel-header"><h2>Traveling spellbook</h2><p>Choose a portable selection from a wizard’s known spells.</p></div>
+<div class="fields">
+<label>Spell collection<select id="travelSource"><option value="generated">Generated wizard collection</option><option value="pasted">Paste your own spell list</option></select></label>
+<div id="generatedSource"><div class="collection-info" id="generatedInfo"></div><button class="secondary inline-button" id="goToBook">Return to wizard generator</button></div>
+<div id="pastedSource" hidden><label>Known spells<textarea id="pastedSpells" rows="7" placeholder="Read Magic&#10;Magic Missile&#10;Invisibility&#10;Fireball"></textarea><span class="field-note">One wizard spell name per line, or paste a copied generated spellbook. For ambiguous names, add (level 2), etc.</span></label><button class="secondary inline-button" id="loadPasted">Load spell list</button><div id="importNote" class="import-note" aria-live="polite"></div></div>
+<label>Traveling book capacity<select id="travelCapacity"><option value="50">50 pages</option><option value="100" selected>100 pages</option></select></label>
+<div class="field-row"><label>Filter level<select id="travelLevel"></select></label><label>Search name<input id="travelSearch" type="search" placeholder="Find a spell"></label></div>
+</div>
+<div class="travel-choice-heading"><h3>Available spells</h3><span id="travelPoolCount"></span></div>
+<div id="travelPool" class="travel-pool"></div>
+<div class="travel-controls"><button class="primary" id="randomTravel">Random fill <span aria-hidden="true">✦</span></button><button class="secondary" id="clearTravel">Clear selection</button></div>
+<p class="field-note">Random fill adds fitting spells from the filtered list. Page costs are kept from the collection; imported spells without page costs roll once when loaded.</p>
+</section>
+<section class="panel result">
+<div class="result-header"><div><h2>Traveling spellbook</h2><p>Selected spells and page layout.</p></div><button class="copy" id="copyTravel" disabled>Copy traveling book</button></div>
+<div id="travelResults" class="result-body" aria-live="polite"></div>
+</section>
+</div>
+<footer><span>Spell data: <a href="https://freetheslave.github.io/2eSpells/" target="_blank" rel="noopener">2e Spell List</a></span><span>Page rule: spell level + 1d6 − 1 · <a href="https://adnd2e.fandom.com/wiki/Spell_Books_(DMG)" target="_blank" rel="noopener">Spell Books (DMG)</a></span></footer>
+<div id="toast" role="status" class="toast" hidden></div>
+</main>
+</body></html>
